@@ -71,7 +71,6 @@ class Platform {
     try {
       const now=Date.now(), day=planner.local(now).day;
       if(this.day!==day){this.day=day;this.plan=null;this.lastAttempt=0;}
-      this.publish(now);
       if(!this.plan && now-this.lastAttempt>=300000){
         this.lastAttempt=now;
         try {
@@ -83,10 +82,10 @@ class Platform {
           if(this.stopped||planner.local(Date.now()).day!==day)return;
           this.plan=planner.build(slots,this.settings);
           this.log.info('Day plan '+day+': extra lighting '+this.plan.extra.map(s=>new Date(s.start).toISOString()).join(', ')+'; Tefnut blocks (local minute): '+JSON.stringify(this.plan.dry));
-          this.publish(Date.now());
         } catch(e){this.log.warn('Price unavailable; daytime fallback in use. '+String(e));}
       }
+      if(planner.local(Date.now()).day===day)this.publish(Date.now());
     } finally {this.running=false;}
   }
 }
-module.exports = api => api.registerPlatform(NAME, PLATFORM, Platform);
+module.exports = api => api.registerPlatform(PLATFORM, Platform);
