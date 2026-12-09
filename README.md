@@ -35,13 +35,16 @@ All defaults above are starting values, not established plant or humidity requir
 
 ## HomeKit integration
 
-Four read-only occupancy sensors and one momentary switch are exposed:
+Four read-only occupancy sensors, one light sensor and one momentary switch are exposed:
 
 - Nordpool2 Panels Permit
 - Nordpool2 SuperSpot Permit
 - Nordpool2 Tefnut Permit
 - Nordpool2 Price Data Valid
 - Nordpool2 Reconcile (ON pulse every five minutes)
+- Nordpool2 Price SEK incl VAT (current spot price as a virtual light sensor)
+
+The price sensor publishes the current interval's raw Swedish spot price multiplied by 1.25 (25% VAT), in SEK/kWh, rounded to two decimal places. For example, 1.25 lux represents 1.25 SEK/kWh including VAT. It is independent of the configurable scheduling price multiplier and adder, which may include additional tariff components. It updates on the existing 15-second evaluation loop, without additional API calls. HomeKit still labels the value lux and may round it for display. Zero and negative prices are represented by the minimum light level (0.0001 lux); the signed VAT-inclusive value remains in the log and scheduling calculations are unchanged. If prices are unavailable, the sensor reports a read error instead of inventing a low price; use Price Data Valid to guard any price-based automation. This is a new stable accessory UUID; existing accessory identities and automations are unchanged.
 
 Occupancy detected means permitted, not that the physical appliance is operating. The plugin cannot observe the TV, actual light output, humidity or appliance run time. It does not directly command any existing HomeKit accessory. First observe sensors and log without changing existing automations.
 

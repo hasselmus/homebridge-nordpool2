@@ -20,7 +20,7 @@ module.exports = (function plannerSource() {
   }
   function parse(rows,day,c){
     if(!Array.isArray(rows)||![23,24,25,92,96,100].includes(rows.length))throw Error("Unexpected price count");
-    const slots=rows.map(r=>{const start=Date.parse(r.time_start),end=Date.parse(r.time_end),raw=r.SEK_per_kWh;if(!Number.isFinite(start)||!Number.isFinite(end)||![900000,3600000].includes(end-start)||typeof raw!=="number"||!Number.isFinite(raw))throw Error("Invalid price interval");return {start,end,price:raw*c.mult+c.add};}).sort((a,b)=>a.start-b.start);
+    const slots=rows.map(r=>{const start=Date.parse(r.time_start),end=Date.parse(r.time_end),raw=r.SEK_per_kWh;if(!Number.isFinite(start)||!Number.isFinite(end)||![900000,3600000].includes(end-start)||typeof raw!=="number"||!Number.isFinite(raw))throw Error("Invalid price interval");return {start,end,price:raw*c.mult+c.add,spotPriceVat:raw*1.25};}).sort((a,b)=>a.start-b.start);
     if(local(slots[0].start).day!==day||local(slots[0].start).minute!==0||local(slots.at(-1).end).day===day||local(slots.at(-1).end).minute!==0||slots.some((s,i)=>i>0&&s.start!==slots[i-1].end))throw Error("Incomplete price day");
     return slots;
   }
@@ -49,7 +49,12 @@ module.exports = (function plannerSource() {
     const boost=panels&&valid&&slot.price<=c.boostMax;
     // In absence of prices, retain daytime availability for humidity control.
     const dry=valid?plan.dry.some(b=>m>=b.start&&m<b.end):c.dryHours>0&&inWindow(m,c.dry);
-    return {panels,boost,dry,valid,price:slot?.price??null};
+    return {panels,boost,dry,valid,price:slot?.price??null,spotPriceVat:slot?.spotPriceVat??null};
   }
-  return {local,config,parse,build,state};
+  // Light sensors require a non-negative, strictly positive HAP reading.
+  // Never confuse unavailable data with a cheap price.
+  function priceSensorValue(price){
+    return Number.isFinite(price)?Math.max(0.0001,Math.min(100000,Math.round(price*100)/100)):null;
+  }
+  return {local,config,parse,build,state,priceSensorValue};
 })();

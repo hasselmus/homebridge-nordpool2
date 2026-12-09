@@ -37,6 +37,14 @@ class Platform {
     for (const [key,label] of Object.entries(outputs)) {
       this.sensors.set(key,this.accessory(key,label,Service.OccupancySensor));
     }
+    this.priceSensor = this.accessory('spotPriceVat','Nordpool2 Price SEK incl VAT',Service.LightSensor)
+      .getCharacteristic(Characteristic.CurrentAmbientLightLevel);
+    this.priceReading = null;
+    this.priceSensor.onGet(() => {
+      if (this.priceReading === null) throw new Error('Current spot price unavailable');
+      return this.priceReading;
+    });
+    this.priceSensor.updateValue(new Error('Current spot price unavailable'));
     this.ticker = this.accessory('ticker','Nordpool2 Reconcile',Service.Switch);
     this.ticker.getCharacteristic(Characteristic.On).onSet(() => {});
     this.ticker.updateCharacteristic(Characteristic.On,false);
@@ -49,6 +57,11 @@ class Platform {
     const state = planner.state(now,this.settings,this.plan);
     for (const [key,service] of this.sensors) {
       service.updateCharacteristic(Characteristic.OccupancyDetected,state[key]?1:0);
+    }
+    const reading = planner.priceSensorValue(state.spotPriceVat);
+    if (reading !== this.priceReading) {
+      this.priceReading = reading;
+      this.priceSensor.updateValue(reading === null ? new Error('Current spot price unavailable') : reading);
     }
     const fingerprint = JSON.stringify(state);
     if (fingerprint !== this.lastState) {
