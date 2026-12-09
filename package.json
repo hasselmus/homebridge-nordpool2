@@ -1,0 +1,20 @@
+{
+  "name": "homebridge-nordpool2",
+  "version": "0.1.0",
+  "description": "Swedish electricity price schedules for flexible HomeKit loads",
+  "main": "index.js",
+  "keywords": [
+    "homebridge-plugin"
+  ],
+  "engines": {
+    "node": ">=20",
+    "homebridge": "^1.8.0 || ^2.0.0"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hasselmus/homebridge-nordpool2.git"
+  }
+}
