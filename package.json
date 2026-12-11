@@ -1,6 +1,6 @@
 {
   "name": "homebridge-nordpool2",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Swedish electricity price schedules for flexible HomeKit loads",
   "main": "index.js",
   "keywords": [
