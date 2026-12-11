@@ -11,13 +11,13 @@ sudo npm install -g --allow-git=all https://github.com/hasselmus/homebridge-nord
 sudo hb-service restart
 ```
 
-Use the existing Homebridge Node/npm installation and prefix. Back up config.json before changes. No need to remove or re-pair the old Nordpool2 accessories. Existing v0.1 settings remain supported if consumers is omitted. The IDs panels, boost and dry preserve the existing accessory UUIDs. Change names freely; do not change IDs unless intentionally replacing accessories. Explicitly removing profiles unregisters their old accessories and can invalidate their HomeKit automations. An explicit empty consumer array enables indicator-only operation.
+Use the existing Homebridge Node/npm installation and prefix. Back up config.json before changes.
 
 ## Configuration
 
-See [examples/lund.json](examples/lund.json) for a complete migration example. Use the existing configuration values if you have changed the schedules since installation. Replace only the Nordpool2 platform entry, not your complete Homebridge config. A Homebridge settings schema is included; the JSON example is the authoritative migration reference (the settings UI has not yet been tested).
+Configure the Nordpool2 platform using the Homebridge settings interface or by editing its entry in config.json. See [examples/lund.json](examples/lund.json) for a complete configuration example with three consumers, an appliance-start indicator and a dashboard. Adapt the example to your own installation. The settings UI has not yet been independently tested.
 
-Each consumer has a stable id, display name, strategy, nominal powerWatts for estimates, allowed windows and a missing-price fallback. Times use Europe/Stockholm; windows are HH:MM-HH:MM strings, end exclusive, with 24:00 allowed as the end. Split overnight windows at midnight.
+Define your consumers in the `consumers` array. Each consumer has a stable `id`, display name, strategy, nominal `powerWatts` for estimates, allowed windows and a missing-price fallback. Keep IDs unchanged when renaming consumers to preserve their HomeKit accessory identities. Removing a consumer unregisters its accessory and can invalidate associated automations. Use an explicit empty array (`"consumers": []`) for indicator-only operation. Times use Europe/Stockholm; windows are HH:MM-HH:MM strings, end exclusive, with 24:00 allowed as the end. Split overnight windows at midnight.
 
 | Strategy | Parameters |
 | --- | --- |
@@ -29,13 +29,13 @@ Scheduled core windows have exact minute boundaries. Optional extra hours are se
 
 All price limits use the marginal price = spot SEK/kWh × priceMultiplier + priceAdderSek. Defaults are 1.25 and 0, including VAT but not other tariff components. Omitted or null ceilings mean unlimited. Fallback is off, core (core windows only), or window (all allowed windows). Dependent fallback still requires the parent to be permitted. Choose fallbacks with the physical appliance's requirements in mind. For a dehumidifier, retain its internal humidistat and native Active control; never defeat independent humidity or electrical safety measures.
 
-Legacy configurations are converted internally to the corresponding profiles. Default migrated settings: panels core 08:20–09:20 and 18:30–21:00, extra up to two hours under 1.50 SEK/kWh, boost under 3 SEK/kWh, dry six cheapest hours within 08:00–20:00 in two-hour blocks. Legacy extra-hour settings must be multiples of 0.25 hours in this version. No rolling multi-day operating quota or actual runtime feedback is implemented yet.
+Operating quotas are calendar-day based. Rolling multi-day quotas and actual runtime feedback are not implemented.
 
 ## HomeKit automations
 
 Each consumer exposes Nordpool2 <name> Permit (occupancy sensor). Occupied means permission to operate, not measured operation. Create occupied → ON and unoccupied → OFF automations with any necessary external conditions (TV, manual overrides, etc.). Preserve independent safety rules. Remove competing price/schedule writers only after testing the new rules. The optional Nordpool2 Reconcile switch pulses ON every five minutes; use it for periodic reconciliation only if you want automatic recovery from missed transitions and are willing to override manual changes.
 
-The existing Nordpool2 Price Data Valid and Nordpool2 Price SEK incl VAT accessories remain. The light sensor shows raw spot price × 1.25, rounded to two decimals, with lux as a proxy for SEK/kWh. Zero/negative prices are clipped to 0.0001 lux, unavailable data produces a read error. The dashboard retains signed prices. The sensor is independent of the scheduling tariff multiplier and adder.
+Nordpool2 also exposes Price Data Valid and Price SEK incl VAT accessories. The light sensor shows raw spot price × 1.25, rounded to two decimals, with lux as a proxy for SEK/kWh. Zero/negative prices are clipped to 0.0001 lux, unavailable data produces a read error. The dashboard retains signed prices. The sensor is independent of the scheduling tariff multiplier and adder.
 
 ### Appliance-start indicator (e.g. a colour-adjustable lamp)
 
@@ -50,7 +50,7 @@ Create four automations, each triggered only when its respective sensor detects 
 | Nordpool2 Appliance Start Red | ON, red |
 | Nordpool2 Appliance Start Off | OFF |
 
-Do not trigger on the unoccupied transition. Only one colour/off sensor is asserted at a time. Disable old lamp price automations after testing and manually synchronise the lamp to the initial active indicator state. The indicator can recommend a later start outside its display window; the display window is not a restriction on appliance starts. It does not start appliances automatically.
+Do not trigger on the unoccupied transition. Only one colour/off sensor is asserted at a time. Avoid competing lamp price automations and manually synchronise the lamp to the initial active indicator state. The indicator can recommend a later start outside its display window; the display window is not a restriction on appliance starts. It does not start appliances automatically.
 
 ## Dashboard
 
@@ -72,4 +72,4 @@ Restart and visit http://YOUR-HOMEBRIDGE-HOST:8791/. Default binding is 127.0.0.
 
 ## Development
 
-No third-party runtime dependencies. Run `npm test` to execute the legacy, generic scheduler and mocked platform regression tests. v0.2.0 was checked using synthetic prices, a mocked Homebridge API, cache and provider, and dashboard JavaScript syntax checking; live Homebridge, live provider and browser rendering have not been independently tested. No installation or HomeKit migration is performed automatically.
+No third-party runtime dependencies. Run `npm test` to execute the legacy, generic scheduler and mocked platform regression tests. v0.2.0 was checked using synthetic prices, a mocked Homebridge API, cache and provider, and dashboard JavaScript syntax checking; live Homebridge, live provider and browser rendering have not been independently tested.
