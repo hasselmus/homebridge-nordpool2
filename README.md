@@ -1,67 +1,75 @@
 # Homebridge Nordpool2
 
-A Swedish electricity-price scheduling companion for Homebridge. It runs alongside homebridge-nordpool-baltics rather than replacing it, so existing Nordpool accessories and automation references need not change. It does not import the upstream Git history or source code.
+A Swedish electricity-price scheduler for Homebridge. It exposes permissions, current spot price and an appliance-start recommendation. It does not directly control physical appliances or observe their actual consumption. It can coexist with homebridge-nordpool-baltics.
 
-## Installation (test deployment)
+## Install / upgrade
 
-Requires Node.js 20+ and Homebridge 1.8+ or 2.x. Use the existing Homebridge host and its normal plugin installation method. For a standard system-wide npm installation:
+Requires Node.js 20+ and Homebridge 1.8+ or 2.x. On a standard system-wide npm installation:
 
 ```sh
-sudo npm install -g https://github.com/hasselmus/homebridge-nordpool2.git
+sudo npm install -g --allow-git=all https://github.com/hasselmus/homebridge-nordpool2.git
+sudo hb-service restart
 ```
 
-For a Homebridge-managed Node installation, use the matching npm executable and prefix; do not install another Node version. Do not remove the old plugin. A Homebridge restart is required to load the new platform. Add the following object to the existing platforms array (do not replace the rest of config.json):
+Use the existing Homebridge Node/npm installation and prefix. Back up config.json before changes. No need to remove or re-pair the old Nordpool2 accessories. Existing v0.1 settings remain supported if consumers is omitted. The IDs panels, boost and dry preserve the existing accessory UUIDs. Change names freely; do not change IDs unless intentionally replacing accessories. Explicitly removing profiles unregisters their old accessories and can invalidate their HomeKit automations. An explicit empty consumer array enables indicator-only operation.
+
+## Configuration
+
+See [examples/lund.json](examples/lund.json) for a complete migration example. Use the existing configuration values if you have changed the schedules since installation. Replace only the Nordpool2 platform entry, not your complete Homebridge config. A Homebridge settings schema is included; the JSON example is the authoritative migration reference (the settings UI has not yet been tested).
+
+Each consumer has a stable id, display name, strategy, nominal powerWatts for estimates, allowed windows and a missing-price fallback. Times use Europe/Stockholm; windows are HH:MM-HH:MM strings, end exclusive, with 24:00 allowed as the end. Split overnight windows at midnight.
+
+| Strategy | Parameters |
+| --- | --- |
+| scheduled | windows, coreWindows (defaults to all allowed windows), maxPriceSek, optional extraHours and extraMaxSek |
+| flexible | windows, hours per calendar day, blockMinutes, optional maxPriceSek (block-average ceiling) |
+| dependent | parent (another consumer ID), optional windows and maxPriceSek |
+
+Scheduled core windows have exact minute boundaries. Optional extra hours are selected from whole eligible quarter-hours outside core windows, cheapest first, subject to both ceilings. Flexible loads select the cheapest eligible fixed non-overlapping blocks, anchored at each allowed window's start; windows must align with quarter hours and the daily quota must be a whole multiple of blockMinutes. Partial blocks and DST-distorted blocks are excluded. A ceiling or short window can reduce the allocation below its target. A dependent load follows the parent's permission, subject to its own window and price ceiling. Dependency cycles and duplicate/reserved IDs are rejected.
+
+All price limits use the marginal price = spot SEK/kWh × priceMultiplier + priceAdderSek. Defaults are 1.25 and 0, including VAT but not other tariff components. Omitted or null ceilings mean unlimited. Fallback is off, core (core windows only), or window (all allowed windows). Dependent fallback still requires the parent to be permitted. Choose fallbacks with the physical appliance's requirements in mind. For a dehumidifier, retain its internal humidistat and native Active control; never defeat independent humidity or electrical safety measures.
+
+Legacy configurations are converted internally to the corresponding profiles. Default migrated settings: panels core 08:20–09:20 and 18:30–21:00, extra up to two hours under 1.50 SEK/kWh, boost under 3 SEK/kWh, dry six cheapest hours within 08:00–20:00 in two-hour blocks. Legacy extra-hour settings must be multiples of 0.25 hours in this version. No rolling multi-day operating quota or actual runtime feedback is implemented yet.
+
+## HomeKit automations
+
+Each consumer exposes Nordpool2 <name> Permit (occupancy sensor). Occupied means permission to operate, not measured operation. Create occupied → ON and unoccupied → OFF automations with any necessary external conditions (TV, manual overrides, etc.). Preserve independent safety rules. Remove competing price/schedule writers only after testing the new rules. The optional Nordpool2 Reconcile switch pulses ON every five minutes; use it for periodic reconciliation only if you want automatic recovery from missed transitions and are willing to override manual changes.
+
+The existing Nordpool2 Price Data Valid and Nordpool2 Price SEK incl VAT accessories remain. The light sensor shows raw spot price × 1.25, rounded to two decimals, with lux as a proxy for SEK/kWh. Zero/negative prices are clipped to 0.0001 lux, unavailable data produces a read error. The dashboard retains signed prices. The sensor is independent of the scheduling tariff multiplier and adder.
+
+### Appliance-start indicator (e.g. a colour-adjustable lamp)
+
+The indicator is enabled by default, with a display window of 08:00–22:00, representative cycle 2 hours and maximum suggested wait 6 hours. It calculates the time-weighted average marginal price for starting a constant-power cycle now, compared with later quarter-hour starts and the end of the wait horizon. Green requires a full look-ahead, savings from waiting no more than 0.20 SEK/kWh and current cycle price no more than 3 SEK/kWh. Red indicates savings of at least 0.50 SEK/kWh; blue is the intermediate case, including incomplete look-ahead where red cannot be established. Off means outside the display window, disabled, or unavailable current-cycle prices. This is a representative load model, not an appliance-specific consumption forecast.
+
+Create four automations, each triggered only when its respective sensor detects occupancy:
+
+| Sensor | Lamp action |
+| --- | --- |
+| Nordpool2 Appliance Start Green | ON, green |
+| Nordpool2 Appliance Start Blue | ON, blue |
+| Nordpool2 Appliance Start Red | ON, red |
+| Nordpool2 Appliance Start Off | OFF |
+
+Do not trigger on the unoccupied transition. Only one colour/off sensor is asserted at a time. Disable old lamp price automations after testing and manually synchronise the lamp to the initial active indicator state. The indicator can recommend a later start outside its display window; the display window is not a restriction on appliance starts. It does not start appliances automatically.
+
+## Dashboard
+
+Add to the Nordpool2 platform configuration:
 
 ```json
-{
-  "platform": "Nordpool2",
-  "name": "Nordpool2",
-  "area": "SE4",
-  "lightWindow": ["08:20", "21:00"],
-  "coreWindows": [["08:20", "09:20"], ["18:30", "21:00"]],
-  "extraHours": 2,
-  "extraMaxSek": 1.5,
-  "baseMaxSek": null,
-  "boostMaxSek": 3,
-  "dryWindow": ["08:00", "20:00"],
-  "dryHours": 6,
-  "dryBlockHours": 2,
-  "priceMultiplier": 1.25,
-  "priceAdderSek": 0
+"dashboard": {
+  "enabled": true,
+  "host": "0.0.0.0",
+  "port": 8791
 }
 ```
 
-All defaults above are starting values, not established plant or humidity requirements. Prices are SEK/kWh, calculated as raw spot price times priceMultiplier plus priceAdderSek. The default adds VAT but not other variable tariff components; enter your marginal costs as appropriate. Null price caps mean unlimited. Core windows retain their exact minute boundaries. Extra illumination selects up to extraHours from the cheapest eligible quarter-hours in lightWindow, excluding core windows, subject to extraMaxSek and baseMaxSek. SuperSpot is permitted only alongside panels and below boostMaxSek. Tefnut selects the cheapest fixed, non-overlapping dryBlockHours blocks within dryWindow, up to dryHours, regardless of absolute price. Dry window start/end and block sizes must be whole hours; window length and dryHours must be divisible by dryBlockHours. All windows use Swedish local time and do not cross midnight. Tefnut is intended to be controlled via its native Active characteristic, not by interrupting mains power.
+Restart and visit http://YOUR-HOMEBRIDGE-HOST:8791/. Default binding is 127.0.0.1, dashboard disabled. With loopback binding, use an SSH tunnel to access remotely. Binding 0.0.0.0 exposes a read-only, unauthenticated HTTP dashboard on the network; use only on a trusted LAN, never forward its port publicly. The dashboard refreshes every 15 seconds and shows signed VAT-inclusive spot price, marginal price, current permissions and reasons, next known transitions, today's and tomorrow's charts and estimated costs. Flexible-load savings compare the same selected duration with the earliest eligible blocks, not actual historical bills. Power estimates assume full nominal power while permitted.
 
-## HomeKit integration
+## Prices and persistence
 
-Four read-only occupancy sensors, one light sensor and one momentary switch are exposed:
+[Elpriset just nu](https://www.elprisetjustnu.se/elpris-api) supplies Swedish prices in SEK; quarter-hour timestamps are retained and hourly data, if supplied, is expanded into equal-price quarters. Today is retrieved when needed, tomorrow from 13:00 local time with five-minute retries until available. Current-day operation does not wait for tomorrow. Validated raw daily prices are cached in Homebridge's storage directory (nordpool2-prices-SE4.json or the configured area) via atomic replacement. Plans are rebuilt from those prices after restart so changed configuration takes effect. At midnight the cached tomorrow plan becomes today's plan. The consumer quotas remain calendar-day based; the appliance-start calculation can cross midnight when prices exist. If data is unavailable, individual configured fallback policies apply and incomplete forecasts are labelled. Plans and permissions are refreshed at 15-second intervals; network fetching can delay a transition. A single platform instance per Homebridge deployment is supported.
 
-- Nordpool2 Panels Permit
-- Nordpool2 SuperSpot Permit
-- Nordpool2 Tefnut Permit
-- Nordpool2 Price Data Valid
-- Nordpool2 Reconcile (ON pulse every five minutes)
-- Nordpool2 Price SEK incl VAT (current spot price as a virtual light sensor)
+## Development
 
-The price sensor publishes the current interval's raw Swedish spot price multiplied by 1.25 (25% VAT), in SEK/kWh, rounded to two decimal places. For example, 1.25 lux represents 1.25 SEK/kWh including VAT. It is independent of the configurable scheduling price multiplier and adder, which may include additional tariff components. It updates on the existing 15-second evaluation loop, without additional API calls. HomeKit still labels the value lux and may round it for display. Zero and negative prices are represented by the minimum light level (0.0001 lux); the signed VAT-inclusive value remains in the log and scheduling calculations are unchanged. If prices are unavailable, the sensor reports a read error instead of inventing a low price; use Price Data Valid to guard any price-based automation. This is a new stable accessory UUID; existing accessory identities and automations are unchanged.
-
-Occupancy detected means permitted, not that the physical appliance is operating. The plugin cannot observe the TV, actual light output, humidity or appliance run time. It does not directly command any existing HomeKit accessory. First observe sensors and log without changing existing automations.
-
-For cutover, create a Home automation triggered by Reconcile turning ON, converted to a shortcut with the following logic:
-- If TV active: turn both panels and SuperSpot OFF.
-- Otherwise: set both panels to Panels Permit; set SuperSpot to SuperSpot Permit.
-- Set Tefnut Active to Tefnut Permit (its own humidity controller remains responsible for cycling).
-Use separate IF/Otherwise branches and explicit ON/OFF actions in Apple Home. Keep an immediate TV-on OFF automation and a TV-off reevaluation if desired. Five-minute pulses allow recovery after a missed transition or TV-off, provided HomeKit executes the shortcut. For immediate schedule transitions, use sensor state-change triggers as well; do not create competing writers. Remove or disable old price/schedule/panel coupling rules affecting these loads only after verifying the replacement. Keep independent lighting, security and humidity safety rules, but resolve any conflicts with the new desired-state policy; in particular never allow the reconciliation shortcut to defeat a deliberate manual or safety override. The plugin has no access to actual appliance states and cannot track missed runtime or compensate automatically.
-
-If prices are missing, core panels remain permitted, boost and extra lighting are denied, and Tefnut is permitted throughout its daytime window if dryHours is nonzero. No permission is issued for Tefnut outside its daytime window. The device's own humidistat must be configured appropriately; price optimisation is not a substitute for humidity monitoring. Fixed blocks are planned once per day; no real-time usage feedback or guarantee of runtime. No absolute price limit for Tefnut in this initial version. Restarting Homebridge causes a fresh plan download. On internet failure after a successful download, the in-memory current-day plan remains usable.
-
-## Data and development
-
-Price data: [Elpriset just nu](https://www.elprisetjustnu.se/elpris-api), republishing ENTSO-E prices converted to SEK. No API key; prices may differ slightly from official settlement values. Timestamped quarter-hour intervals are retained, including DST days. Price data is fetched on startup/day rollover and retried every five minutes if unavailable. Permissions are reevaluated every 15 seconds. No third-party npm runtime dependencies.
-
-```sh
-npm test
-```
-
-Initial release: pure planner synthetic checks performed, but Homebridge runtime and live provider integration not yet validated. No automated installation or migration is performed.
+No third-party runtime dependencies. Run `npm test` to execute the legacy, generic scheduler and mocked platform regression tests. v0.2.0 was checked using synthetic prices, a mocked Homebridge API, cache and provider, and dashboard JavaScript syntax checking; live Homebridge, live provider and browser rendering have not been independently tested. No installation or HomeKit migration is performed automatically.
