@@ -1,8 +1,18 @@
 'use strict';
 const legacy=require('./planner');
 const MIN=60000,Q=15*MIN;
-const {local,parse,priceSensorValue}=legacy;
+const {local,priceSensorValue}=legacy;
 const nextDay=day=>new Date(Date.parse(day+'T00:00:00Z')+86400000).toISOString().slice(0,10);
+// Expand historical hourly intervals into equal-price quarters.
+function parse(rows,day,c){
+  const original=legacy.parse(rows,day,c);
+  if(local(original.at(-1).end).day!==nextDay(day))throw Error('Incorrect day boundary');
+  return original.flatMap(s=>{
+    const pieces=[];
+    for(let start=s.start;start<s.end;start+=Q)pieces.push({...s,start,end:Math.min(start+Q,s.end)});
+    return pieces;
+  });
+}
 function number(v,lo,hi,label){if(!Number.isFinite(v)||v<lo||v>hi)throw Error('Invalid '+label);return v;}
 function minute(s){if(s==='24:00')return 1440;if(typeof s!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(s))throw Error('Invalid time '+s);const [h,m]=s.split(':').map(Number);return h*60+m;}
 function windows(input,label){
