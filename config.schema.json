@@ -1,0 +1,283 @@
+{
+  "pluginAlias": "Nordpool2",
+  "pluginType": "platform",
+  "singular": true,
+  "schema": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "title": "Platform name",
+        "type": "string",
+        "default": "Nordpool2",
+        "required": true
+      },
+      "area": {
+        "title": "Swedish electricity area",
+        "type": "string",
+        "enum": [
+          "SE1",
+          "SE2",
+          "SE3",
+          "SE4"
+        ],
+        "default": "SE4",
+        "required": true
+      },
+      "priceMultiplier": {
+        "type": "number",
+        "title": "Price multiplier",
+        "minimum": 0,
+        "maximum": 5,
+        "description": "Default 1.25 (VAT)."
+      },
+      "priceAdderSek": {
+        "type": "number",
+        "title": "Additional marginal cost (SEK/kWh)",
+        "minimum": -10,
+        "maximum": 20,
+        "description": "Default 0; include applicable variable fees and taxes."
+      },
+      "consumers": {
+        "title": "Consumer profiles",
+        "type": "array",
+        "description": "Explicit list replaces legacy consumers. Keep existing IDs panels, boost and dry to retain HomeKit references. See README migration example before saving.",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "title": "Stable consumer ID",
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,48}$",
+              "required": true
+            },
+            "name": {
+              "title": "Display name",
+              "type": "string",
+              "required": true
+            },
+            "strategy": {
+              "title": "Operating strategy",
+              "type": "string",
+              "enum": [
+                "scheduled",
+                "flexible",
+                "dependent"
+              ],
+              "default": "scheduled",
+              "required": true
+            },
+            "windows": {
+              "title": "Allowed windows",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]-(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$"
+              },
+              "description": "One or more local time ranges, e.g. 08:00-20:00. Split overnight ranges at midnight."
+            },
+            "coreWindows": {
+              "title": "Core operating windows (scheduled)",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]-(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$"
+              },
+              "description": "One or more local time ranges, e.g. 08:00-20:00. Split overnight ranges at midnight."
+            },
+            "powerWatts": {
+              "type": "number",
+              "title": "Nominal power (W)",
+              "minimum": 0,
+              "maximum": 100000,
+              "description": "Used only for estimates."
+            },
+            "maxPriceSek": {
+              "type": "number",
+              "title": "Maximum marginal price (SEK/kWh)",
+              "minimum": -100,
+              "maximum": 100,
+              "description": "For flexible loads this is the block average. Leave unset for no limit."
+            },
+            "extraHours": {
+              "type": "number",
+              "title": "Extra cheapest hours (scheduled)",
+              "minimum": 0,
+              "maximum": 24,
+              "description": "In quarter-hour increments."
+            },
+            "extraMaxSek": {
+              "type": "number",
+              "title": "Maximum price for extra hours",
+              "minimum": -100,
+              "maximum": 100,
+              "description": "Optional. Leave unset for no limit."
+            },
+            "hours": {
+              "type": "number",
+              "title": "Daily operating hours (flexible)",
+              "minimum": 0,
+              "maximum": 24,
+              "description": "Must be a multiple of block duration."
+            },
+            "blockMinutes": {
+              "type": "integer",
+              "title": "Fixed block length (minutes)",
+              "minimum": 15,
+              "maximum": 1440,
+              "multipleOf": 15
+            },
+            "parent": {
+              "title": "Parent consumer ID (dependent)",
+              "type": "string"
+            },
+            "fallback": {
+              "title": "Missing price fallback",
+              "type": "string",
+              "enum": [
+                "off",
+                "core",
+                "window"
+              ]
+            }
+          }
+        }
+      },
+      "indicator": {
+        "title": "Appliance start indicator",
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "title": "Enable indicator",
+            "type": "boolean",
+            "default": true
+          },
+          "windows": {
+            "title": "Display window",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]-(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$"
+            },
+            "description": "One or more local time ranges, e.g. 08:00-20:00. Split overnight ranges at midnight."
+          },
+          "cycleHours": {
+            "type": "number",
+            "title": "Representative cycle (hours)",
+            "minimum": 0.25,
+            "maximum": 12,
+            "description": "Default 2."
+          },
+          "waitHours": {
+            "type": "number",
+            "title": "Maximum postponement (hours)",
+            "minimum": 0,
+            "maximum": 24,
+            "description": "Default 6."
+          },
+          "greenSavingSek": {
+            "type": "number",
+            "title": "Green: maximum saving by waiting",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "SEK/kWh, default 0.20."
+          },
+          "redSavingSek": {
+            "type": "number",
+            "title": "Red: minimum saving by waiting",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "SEK/kWh, default 0.50."
+          },
+          "greenMaxSek": {
+            "type": "number",
+            "title": "Green: absolute price ceiling",
+            "minimum": -100,
+            "maximum": 100,
+            "description": "SEK/kWh, default 3.00."
+          }
+        }
+      },
+      "dashboard": {
+        "title": "Read-only dashboard",
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "title": "Enable dashboard",
+            "type": "boolean",
+            "default": false
+          },
+          "host": {
+            "title": "Bind address",
+            "type": "string",
+            "default": "127.0.0.1",
+            "description": "Use 0.0.0.0 only on a trusted LAN; no authentication."
+          },
+          "port": {
+            "title": "Port",
+            "type": "integer",
+            "minimum": 1024,
+            "maximum": 65535,
+            "default": 8791
+          }
+        }
+      },
+      "lightWindow": {
+        "type": "array",
+        "title": "Legacy lighting window",
+        "items": {
+          "type": "string"
+        }
+      },
+      "coreWindows": {
+        "type": "array",
+        "title": "Legacy lighting core windows",
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "extraHours": {
+        "type": "number",
+        "title": "Legacy extra lighting hours"
+      },
+      "extraMaxSek": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "title": "Legacy extra price ceiling"
+      },
+      "baseMaxSek": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "title": "Legacy panel price ceiling"
+      },
+      "boostMaxSek": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "title": "Legacy boost price ceiling"
+      },
+      "dryWindow": {
+        "type": "array",
+        "title": "Legacy dehumidifier window",
+        "items": {
+          "type": "string"
+        }
+      },
+      "dryHours": {
+        "type": "number",
+        "title": "Legacy dehumidifier hours"
+      },
+      "dryBlockHours": {
+        "type": "number",
+        "title": "Legacy dehumidifier block hours"
+      }
+    }
+  }
+}
