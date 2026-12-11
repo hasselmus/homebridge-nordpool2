@@ -1,0 +1,62 @@
+{
+  "platform": "Nordpool2",
+  "name": "Nordpool2",
+  "area": "SE4",
+  "priceMultiplier": 1.25,
+  "priceAdderSek": 0,
+  "consumers": [
+    {
+      "id": "panels",
+      "name": "Panels",
+      "strategy": "scheduled",
+      "windows": [
+        "08:20-21:00"
+      ],
+      "coreWindows": [
+        "08:20-09:20",
+        "18:30-21:00"
+      ],
+      "extraHours": 2,
+      "extraMaxSek": 1.5,
+      "powerWatts": 60,
+      "fallback": "core"
+    },
+    {
+      "id": "boost",
+      "name": "SuperSpot",
+      "strategy": "dependent",
+      "parent": "panels",
+      "maxPriceSek": 3,
+      "powerWatts": 100,
+      "fallback": "off"
+    },
+    {
+      "id": "dry",
+      "name": "Tefnut",
+      "strategy": "flexible",
+      "windows": [
+        "08:00-20:00"
+      ],
+      "hours": 6,
+      "blockMinutes": 120,
+      "powerWatts": 330,
+      "fallback": "window"
+    }
+  ],
+  "indicator": {
+    "enabled": true,
+    "windows": [
+      "08:00-22:00"
+    ],
+    "cycleHours": 2,
+    "waitHours": 6,
+    "greenSavingSek": 0.2,
+    "redSavingSek": 0.5,
+    "greenMaxSek": 3
+  },
+  "dashboard": {
+    "enabled": true,
+    "host": "127.0.0.1",
+    "port": 8791
+  }
+}
